@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/proj4.js"></script>
+        <script src="js/proj4leaflet.js"></script>
+        <script src="data/MapaCNGCalzada_Project_Clip_0.js"></script>
+        <script src="data/MapaCNGVegetacin_1.js"></script>
+        <script src="data/MapaCNGSendero_2.js"></script>
+        <script src="data/veg_pattern_grid_3.js"></script>
+        <script src="data/MapaCNGConstruccin_Clip_Clip_4.js"></script>
+        <script src="data/Escaleras_5.js"></script>
+        <script src="data/Polyline3_6.js"></script>
+        <script src="data/MapaCNGPuntos_Recoleccion_7.js"></script>
+        <script>
+        var crs = new L.Proj.CRS('EPSG:9377', '+proj=tmerc +lat_0=4 +lon_0=-73 +k=0.9992 +x_0=5000000 +y_0=2000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs', {
+            resolutions: [2800, 1400, 700, 350, 175, 84, 42, 21, 11.2, 5.6, 2.8, 1.4, 0.7, 0.35, 0.14, 0.07],
+        });
+        var map = L.map('map', {
+            crs: crs,
+            continuousWorld: false,
+            worldCopyJump: false, 
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[4.646585152473824,-74.05402019641889],[4.6491600757193545,-74.04606818798412]]);
+// North arrow (imagen fija)
+var north = L.control({ position: 'topleft' });
+north.onAdd = function () {
+  var div = L.DomUtil.create('div');
+  div.style.background = 'rgba(255,255,255,0.85)';
+  div.style.padding = '10px';
+  div.style.borderRadius = '10px';
+  div.style.boxShadow = '0 1px 10px rgba(0,0,0,0.25)';
+  div.style.lineHeight = '0';
+  div.innerHTML = '<img src="assets/north.png" alt="Norte" style="width:128px;height:auto;display:block;">';
+  return div;
+};
+north.addTo(map);
+
+// (Opcional) escala
+L.control.scale({ metric: true, imperial: false }).addTo(map);
+
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        function pop_MapaCNGCalzada_Project_Clip_0(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CalFuncion'] !== null ? autolinker.link(String(feature.properties['CalFuncion']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CalTSuperf'] !== null ? autolinker.link(String(feature.properties['CalTSuperf']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CalCodigo'] !== null ? autolinker.link(String(feature.properties['CalCodigo']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CalCIV'] !== null ? autolinker.link(String(feature.properties['CalCIV']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CalAncho'] !== null ? autolinker.link(String(feature.properties['CalAncho']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CalLongitu'] !== null ? autolinker.link(String(feature.properties['CalLongitu']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Leng'] !== null ? autolinker.link(String(feature.properties['SHAPE_Leng']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Length'] !== null ? autolinker.link(String(feature.properties['Shape_Length']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Area'] !== null ? autolinker.link(String(feature.properties['Shape_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MapaCNGCalzada_Project_Clip_0_0() {
+            return {
+                pane: 'pane_MapaCNGCalzada_Project_Clip_0',
+                opacity: 1,
+                color: 'rgba(247,247,247,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(150,150,150,1.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_MapaCNGCalzada_Project_Clip_0');
+        map.getPane('pane_MapaCNGCalzada_Project_Clip_0').style.zIndex = 400;
+        map.getPane('pane_MapaCNGCalzada_Project_Clip_0').style['mix-blend-mode'] = 'normal';
+        var layer_MapaCNGCalzada_Project_Clip_0 = new L.geoJson(json_MapaCNGCalzada_Project_Clip_0, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MapaCNGCalzada_Project_Clip_0',
+            layerName: 'layer_MapaCNGCalzada_Project_Clip_0',
+            pane: 'pane_MapaCNGCalzada_Project_Clip_0',
+            onEachFeature: pop_MapaCNGCalzada_Project_Clip_0,
+            style: style_MapaCNGCalzada_Project_Clip_0_0,
+        });
+        bounds_group.addLayer(layer_MapaCNGCalzada_Project_Clip_0);
+        map.addLayer(layer_MapaCNGCalzada_Project_Clip_0);
+        function pop_MapaCNGVegetacin_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Length'] !== null ? autolinker.link(String(feature.properties['SHAPE_Length']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Area'] !== null ? autolinker.link(String(feature.properties['SHAPE_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MapaCNGVegetacin_1_0() {
+            return {
+                pane: 'pane_MapaCNGVegetacin_1',
+                opacity: 1,
+                color: 'rgba(2,87,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(201,255,200,0.615686274509804)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_MapaCNGVegetacin_1');
+        map.getPane('pane_MapaCNGVegetacin_1').style.zIndex = 401;
+        map.getPane('pane_MapaCNGVegetacin_1').style['mix-blend-mode'] = 'normal';
+        var layer_MapaCNGVegetacin_1 = new L.geoJson(json_MapaCNGVegetacin_1, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MapaCNGVegetacin_1',
+            layerName: 'layer_MapaCNGVegetacin_1',
+            pane: 'pane_MapaCNGVegetacin_1',
+            onEachFeature: pop_MapaCNGVegetacin_1,
+            style: style_MapaCNGVegetacin_1_0,
+        });
+        bounds_group.addLayer(layer_MapaCNGVegetacin_1);
+        map.addLayer(layer_MapaCNGVegetacin_1);
+        function pop_MapaCNGSendero_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Length'] !== null ? autolinker.link(String(feature.properties['SHAPE_Length']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Area'] !== null ? autolinker.link(String(feature.properties['SHAPE_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['TipodeCamino'] !== null ? autolinker.link(String(feature.properties['TipodeCamino']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MapaCNGSendero_2_0(feature) {
+            switch(String(feature.properties['TipodeCamino'])) {
+                case 'Pista de atletismo':
+                    return {
+                pane: 'pane_MapaCNGSendero_2',
+                opacity: 1,
+                color: 'rgba(128,62,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,127,0,0.25098039215686274)',
+                interactive: false,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_MapaCNGSendero_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,178,151,1.0)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_MapaCNGSendero_2');
+        map.getPane('pane_MapaCNGSendero_2').style.zIndex = 402;
+        map.getPane('pane_MapaCNGSendero_2').style['mix-blend-mode'] = 'normal';
+        var layer_MapaCNGSendero_2 = new L.geoJson(json_MapaCNGSendero_2, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MapaCNGSendero_2',
+            layerName: 'layer_MapaCNGSendero_2',
+            pane: 'pane_MapaCNGSendero_2',
+            onEachFeature: pop_MapaCNGSendero_2,
+            style: style_MapaCNGSendero_2_0,
+        });
+        bounds_group.addLayer(layer_MapaCNGSendero_2);
+        map.addLayer(layer_MapaCNGSendero_2);
+        function pop_veg_pattern_grid_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['left'] !== null ? autolinker.link(String(feature.properties['left']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['top'] !== null ? autolinker.link(String(feature.properties['top']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['right'] !== null ? autolinker.link(String(feature.properties['right']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['bottom'] !== null ? autolinker.link(String(feature.properties['bottom']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['row_index'] !== null ? autolinker.link(String(feature.properties['row_index']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['col_index'] !== null ? autolinker.link(String(feature.properties['col_index']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_veg_pattern_grid_3_0() {
+            return {
+                pane: 'pane_veg_pattern_grid_3',
+                radius: 0.4,
+                opacity: 1,
+                color: 'rgba(0,0,0,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(86,214,73,1.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_veg_pattern_grid_3');
+        map.getPane('pane_veg_pattern_grid_3').style.zIndex = 403;
+        map.getPane('pane_veg_pattern_grid_3').style['mix-blend-mode'] = 'normal';
+        var layer_veg_pattern_grid_3 = new L.geoJson(json_veg_pattern_grid_3, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_veg_pattern_grid_3',
+            layerName: 'layer_veg_pattern_grid_3',
+            pane: 'pane_veg_pattern_grid_3',
+            onEachFeature: pop_veg_pattern_grid_3,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_veg_pattern_grid_3_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_veg_pattern_grid_3);
+        map.addLayer(layer_veg_pattern_grid_3);
+        function pop_MapaCNGConstruccin_Clip_Clip_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONCODIGO'] !== null ? autolinker.link(String(feature.properties['CONCODIGO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONNPISOS'] !== null ? autolinker.link(String(feature.properties['CONNPISOS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONTSEMIS'] !== null ? autolinker.link(String(feature.properties['CONTSEMIS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONNSOTANO'] !== null ? autolinker.link(String(feature.properties['CONNSOTANO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LOTECODIGO'] !== null ? autolinker.link(String(feature.properties['LOTECODIGO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONMEJORA'] !== null ? autolinker.link(String(feature.properties['CONMEJORA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONVOLADIZ'] !== null ? autolinker.link(String(feature.properties['CONVOLADIZ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONALTURA'] !== null ? autolinker.link(String(feature.properties['CONALTURA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CONELEVACI'] !== null ? autolinker.link(String(feature.properties['CONELEVACI']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Length'] !== null ? autolinker.link(String(feature.properties['Shape_Length']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Area'] !== null ? autolinker.link(String(feature.properties['Shape_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        var pattern_MapaCNGConstruccin_Clip_Clip_4_0 = new L.StripePattern({
+            weight: 0.3,
+            spaceWeight: 2.0,
+            color: '#000000',
+            opacity: 1.0,
+            spaceOpacity: 0,
+            angle: 315
+        });
+        pattern_MapaCNGConstruccin_Clip_Clip_4_0.addTo(map);
+        function style_MapaCNGConstruccin_Clip_Clip_4_0(feature) {
+            switch(String(feature.properties['CONCODIGO'])) {
+                case '2011100210230000000000000':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,126,184,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'Administración':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(128,62,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,127,0,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'Innovation Center':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(247,225,55,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,51,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'Pergola':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(22,207,185,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'PS Terrace':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(153,80,119,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,129,191,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'PuentePeatonal':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                stroke: false,
+                fillOpacity: 1,
+                fillPattern: pattern_MapaCNGConstruccin_Clip_Clip_4_0,
+                interactive: false,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(38,89,128,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(55,126,184,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'Flag Patio':
+                    return {
+                pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+                opacity: 1,
+                color: 'rgba(128,14,16,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(228,26,28,1.0)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_MapaCNGConstruccin_Clip_Clip_4');
+        map.getPane('pane_MapaCNGConstruccin_Clip_Clip_4').style.zIndex = 404;
+        map.getPane('pane_MapaCNGConstruccin_Clip_Clip_4').style['mix-blend-mode'] = 'normal';
+        var layer_MapaCNGConstruccin_Clip_Clip_4 = new L.geoJson(json_MapaCNGConstruccin_Clip_Clip_4, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MapaCNGConstruccin_Clip_Clip_4',
+            layerName: 'layer_MapaCNGConstruccin_Clip_Clip_4',
+            pane: 'pane_MapaCNGConstruccin_Clip_Clip_4',
+            onEachFeature: pop_MapaCNGConstruccin_Clip_Clip_4,
+            style: style_MapaCNGConstruccin_Clip_Clip_4_0,
+        });
+        bounds_group.addLayer(layer_MapaCNGConstruccin_Clip_Clip_4);
+        map.addLayer(layer_MapaCNGConstruccin_Clip_Clip_4);
+        function pop_Escaleras_5(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Length'] !== null ? autolinker.link(String(feature.properties['SHAPE_Length']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['SHAPE_Area'] !== null ? autolinker.link(String(feature.properties['SHAPE_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Ancho'] !== null ? autolinker.link(String(feature.properties['Ancho']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Escaleras_5_0() {
+            return {
+                pane: 'pane_Escaleras_5',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Escaleras_5');
+        map.getPane('pane_Escaleras_5').style.zIndex = 405;
+        map.getPane('pane_Escaleras_5').style['mix-blend-mode'] = 'normal';
+        var layer_Escaleras_5 = new L.geoJson(json_Escaleras_5, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Escaleras_5',
+            layerName: 'layer_Escaleras_5',
+            pane: 'pane_Escaleras_5',
+            onEachFeature: pop_Escaleras_5,
+            style: style_Escaleras_5_0,
+        });
+        bounds_group.addLayer(layer_Escaleras_5);
+        map.addLayer(layer_Escaleras_5);
+        function pop_Polyline3_6(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Entity'] !== null ? autolinker.link(String(feature.properties['Entity']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Handle'] !== null ? autolinker.link(String(feature.properties['Handle']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Layer'] !== null ? autolinker.link(String(feature.properties['Layer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrFrzn'] !== null ? autolinker.link(String(feature.properties['LyrFrzn']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrLock'] !== null ? autolinker.link(String(feature.properties['LyrLock']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrOn'] !== null ? autolinker.link(String(feature.properties['LyrOn']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrVPFrzn'] !== null ? autolinker.link(String(feature.properties['LyrVPFrzn']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrHandle'] !== null ? autolinker.link(String(feature.properties['LyrHandle']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Color'] !== null ? autolinker.link(String(feature.properties['Color']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['EntColor'] !== null ? autolinker.link(String(feature.properties['EntColor']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrColor'] !== null ? autolinker.link(String(feature.properties['LyrColor']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['BlkColor'] !== null ? autolinker.link(String(feature.properties['BlkColor']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Linetype'] !== null ? autolinker.link(String(feature.properties['Linetype']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['EntLinetype'] !== null ? autolinker.link(String(feature.properties['EntLinetype']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrLnType'] !== null ? autolinker.link(String(feature.properties['LyrLnType']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['BlkLinetype'] !== null ? autolinker.link(String(feature.properties['BlkLinetype']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Elevation'] !== null ? autolinker.link(String(feature.properties['Elevation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Thickness'] !== null ? autolinker.link(String(feature.properties['Thickness']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LineWt'] !== null ? autolinker.link(String(feature.properties['LineWt']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['EntLineWt'] !== null ? autolinker.link(String(feature.properties['EntLineWt']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LyrLineWt'] !== null ? autolinker.link(String(feature.properties['LyrLineWt']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['BlkLineWt'] !== null ? autolinker.link(String(feature.properties['BlkLineWt']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RefName'] !== null ? autolinker.link(String(feature.properties['RefName']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LTScale'] !== null ? autolinker.link(String(feature.properties['LTScale']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ExtX'] !== null ? autolinker.link(String(feature.properties['ExtX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ExtY'] !== null ? autolinker.link(String(feature.properties['ExtY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ExtZ'] !== null ? autolinker.link(String(feature.properties['ExtZ']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DocName'] !== null ? autolinker.link(String(feature.properties['DocName']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DocPath'] !== null ? autolinker.link(String(feature.properties['DocPath']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DocType'] !== null ? autolinker.link(String(feature.properties['DocType']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DocVer'] !== null ? autolinker.link(String(feature.properties['DocVer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['UP'] !== null ? autolinker.link(String(feature.properties['UP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['WGP'] !== null ? autolinker.link(String(feature.properties['WGP']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['PONTO'] !== null ? autolinker.link(String(feature.properties['PONTO']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['COTA'] !== null ? autolinker.link(String(feature.properties['COTA']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DESC'] !== null ? autolinker.link(String(feature.properties['DESC']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Length'] !== null ? autolinker.link(String(feature.properties['Shape_Length']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Polyline3_6_0(feature) {
+            switch(String(feature.properties['Layer'])) {
+                case 'arenera':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(124,204,229,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'BVIA':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(169,233,132,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'CAN_FUTBOL_N':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(84,176,74,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'CAN_HOCKEY_N':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(27,202,184,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'CAN_MUL_N':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(228,177,68,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'cancha':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(23,52,217,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'canchas':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(208,99,161,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'CERCA':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(227,125,215,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'ESCALERA':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'escaleras':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'GRADAS_CON':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(96,144,200,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'M_TORTA_N':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'matera':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(222,125,65,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'MURO_C':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'P_INFANTIL':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(255,238,63,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'paramento':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(176,231,58,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'pergolas':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(220,220,94,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'ZOV':
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(127,111,212,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_Polyline3_6',
+                opacity: 1,
+                color: 'rgba(30,228,145,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Polyline3_6');
+        map.getPane('pane_Polyline3_6').style.zIndex = 406;
+        map.getPane('pane_Polyline3_6').style['mix-blend-mode'] = 'normal';
+        var layer_Polyline3_6 = new L.geoJson(json_Polyline3_6, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Polyline3_6',
+            layerName: 'layer_Polyline3_6',
+            pane: 'pane_Polyline3_6',
+            onEachFeature: pop_Polyline3_6,
+            style: style_Polyline3_6_0,
+        });
+        bounds_group.addLayer(layer_Polyline3_6);
+        map.addLayer(layer_Polyline3_6);
+        function pop_MapaCNGPuntos_Recoleccion_7(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">ID de caneca</th>\
+                        <td>' + (feature.properties['OBJECTID_1'] !== null ? autolinker.link(String(feature.properties['OBJECTID_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Tipo de caneca</th>\
+                        <td class="visible-with-data" id="tipocaneca">' + (feature.properties['tipocaneca'] !== null ? autolinker.link(String(feature.properties['tipocaneca']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Ubicación</th>\
+                        <td>' + (feature.properties['ubicaci_n'] !== null ? autolinker.link(String(feature.properties['ubicaci_n']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Condición actual</th>\
+                        <td>' + (feature.properties['estado'] !== null ? autolinker.link(String(feature.properties['estado']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2"><strong>Acción sugerida</strong><br />' + (feature.properties['recomend_1'] !== null ? autolinker.link(String(feature.properties['recomend_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td class="visible-with-data" id="popup" colspan="2"><strong>popup</strong><br />' + (feature.properties['popup'] !== null ? autolinker.link(String(feature.properties['popup']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MapaCNGPuntos_Recoleccion_7_0(feature) {
+            switch(String(feature.properties['tipocaneca'])) {
+                case 'Azúl':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,100,255,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Cafe (Negra)':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(137,87,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Gris':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(83,83,83,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(203,203,203,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Negra':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,0,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Punto de acopio':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 8.0,
+                opacity: 1,
+                color: 'rgba(250,139,57,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 4.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,255,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Punto ecológico':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(57,250,66,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,255,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tapas para sanar':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(247,247,247,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,126,216,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Verde':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(8,220,29,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Verde y gris':
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(147,211,188,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(138,221,29,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_MapaCNGPuntos_Recoleccion_7');
+        map.getPane('pane_MapaCNGPuntos_Recoleccion_7').style.zIndex = 407;
+        map.getPane('pane_MapaCNGPuntos_Recoleccion_7').style['mix-blend-mode'] = 'normal';
+        var layer_MapaCNGPuntos_Recoleccion_7 = new L.geoJson(json_MapaCNGPuntos_Recoleccion_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MapaCNGPuntos_Recoleccion_7',
+            layerName: 'layer_MapaCNGPuntos_Recoleccion_7',
+            pane: 'pane_MapaCNGPuntos_Recoleccion_7',
+            onEachFeature: pop_MapaCNGPuntos_Recoleccion_7,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_MapaCNGPuntos_Recoleccion_7_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_MapaCNGPuntos_Recoleccion_7);
+        map.addLayer(layer_MapaCNGPuntos_Recoleccion_7);
+        var overlaysTree = [
+            {label: 'Mapa CNG — Puntos_Recoleccion<br /><table><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Azúl0.png" /></td><td>Azúl</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_CafeNegra1.png" /></td><td>Cafe (Negra)</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Gris2.png" /></td><td>Gris</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Negra3.png" /></td><td>Negra</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Puntodeacopio4.png" /></td><td>Punto de acopio</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Puntoecológico5.png" /></td><td>Punto ecológico</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Tapasparasanar6.png" /></td><td>Tapas para sanar</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Verde7.png" /></td><td>Verde</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_Verdeygris8.png" /></td><td>Verde y gris</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGPuntos_Recoleccion_7_9.png" /></td><td></td></tr></table>', layer: layer_MapaCNGPuntos_Recoleccion_7},
+            {label: 'Polyline3<br /><table><tr><td style="text-align: center;"><img src="legend/Polyline3_6_arenera0.png" /></td><td>arenera</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_BVIA1.png" /></td><td>BVIA</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_CANFUTBOLN2.png" /></td><td>CAN_FUTBOL_N</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_CANHOCKEYN3.png" /></td><td>CAN_HOCKEY_N</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_CANMULN4.png" /></td><td>CAN_MUL_N</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_cancha5.png" /></td><td>cancha</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_canchas6.png" /></td><td>canchas</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_CERCA7.png" /></td><td>CERCA</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_ESCALERA8.png" /></td><td>ESCALERA</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_escaleras9.png" /></td><td>escaleras</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_GRADASCON10.png" /></td><td>GRADAS_CON</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_MTORTAN11.png" /></td><td>M_TORTA_N</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_matera12.png" /></td><td>matera</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_MUROC13.png" /></td><td>MURO_C</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_PINFANTIL14.png" /></td><td>P_INFANTIL</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_paramento15.png" /></td><td>paramento</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_pergolas16.png" /></td><td>pergolas</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_ZOV17.png" /></td><td>ZOV</td></tr><tr><td style="text-align: center;"><img src="legend/Polyline3_6_18.png" /></td><td></td></tr></table>', layer: layer_Polyline3_6},
+            {label: '<img src="legend/Escaleras_5.png" /> Escaleras', layer: layer_Escaleras_5},
+            {label: 'Mapa CNG — Construcción_Clip_Clip<br /><table><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_20111002102300000000000000.png" /></td><td>2011100210230000000000000</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_Administración1.png" /></td><td>Administración</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_InnovationCenter2.png" /></td><td>Innovation Center</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_Pergola3.png" /></td><td>Pergola</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_PSTerrace4.png" /></td><td>PS Terrace</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_PuentePeatonal5.png" /></td><td>PuentePeatonal</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_6.png" /></td><td></td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGConstruccin_Clip_Clip_4_FlagPatio7.png" /></td><td>Flag Patio</td></tr></table>', layer: layer_MapaCNGConstruccin_Clip_Clip_4},
+            {label: '<img src="legend/veg_pattern_grid_3.png" /> veg_pattern_grid', layer: layer_veg_pattern_grid_3},
+            {label: 'Mapa CNG — Sendero<br /><table><tr><td style="text-align: center;"><img src="legend/MapaCNGSendero_2_Pistadeatletismo0.png" /></td><td>Pista de atletismo</td></tr><tr><td style="text-align: center;"><img src="legend/MapaCNGSendero_2_1.png" /></td><td></td></tr></table>', layer: layer_MapaCNGSendero_2},
+            {label: '<img src="legend/MapaCNGVegetacin_1.png" /> Mapa CNG — Vegetación', layer: layer_MapaCNGVegetacin_1},
+            {label: '<img src="legend/MapaCNGCalzada_Project_Clip_0.png" /> Mapa CNG — Calzada_Project_Clip', layer: layer_MapaCNGCalzada_Project_Clip_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        resetLabels([layer_MapaCNGPuntos_Recoleccion_7]);
+        map.on("zoomend", function(){
+            resetLabels([layer_MapaCNGPuntos_Recoleccion_7]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_MapaCNGPuntos_Recoleccion_7]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_MapaCNGPuntos_Recoleccion_7]);
+        });
+        </script>        
+    </body>
+</html>
